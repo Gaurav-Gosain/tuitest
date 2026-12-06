@@ -71,6 +71,11 @@ type Failure struct {
 	// Invariant names the user-supplied invariant that failed, for
 	// FailInvariant. It is empty for every other kind.
 	Invariant string
+	// Exit is how the program ended, for a FailCrash seen by the exit check.
+	// It is the zero value for every other kind, and for a crash seen only as
+	// a failed write. Minimisation keeps it fixed, so a program that failed to
+	// start cannot stand in for the crash it was given.
+	Exit tuitest.ExitStatus
 	// Onset is the index, into Commands, of the command after which the
 	// failure was first observed. It is not the command at which it was
 	// reported: an invariant is only reported once it has survived a wait, so
@@ -465,6 +470,7 @@ func (m *monitor) checkExit() *Failure {
 	return &Failure{
 		Kind:   FailCrash,
 		Detail: fmt.Sprintf("program %s", st),
+		Exit:   st,
 		Screen: m.screenFn().Text(),
 	}
 }

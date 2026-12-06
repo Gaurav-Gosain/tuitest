@@ -235,6 +235,9 @@ func TestSameFailureKeepsDistinctInvariantsApart(t *testing.T) {
 	if !sameFailure(&Failure{Kind: FailCrash}, &Failure{Kind: FailCrash, Detail: "different words"}) {
 		t.Fatal("a crash must match a crash regardless of the detail text")
 	}
+	if sameFailure(&Failure{Kind: FailCrash, Exit: tuitest.ExitStatus{Code: 2}}, &Failure{Kind: FailCrash, Exit: tuitest.ExitStatus{Code: 1}}) {
+		t.Fatal("a panic and an exit 1 must not count as the same crash")
+	}
 }
 
 func TestFailureKeySeparatesInvariantsAndNotOtherKinds(t *testing.T) {
