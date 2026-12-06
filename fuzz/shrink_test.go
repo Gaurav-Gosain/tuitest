@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Gaurav-Gosain/tuitest"
 	"github.com/Gaurav-Gosain/tuitest/tape"
 )
 
@@ -164,5 +165,52 @@ func TestShrinkSimplifiesAPayloadUntilItStopsShrinking(t *testing.T) {
 		if c.Kind == tape.KindRaw && len(c.Text) > 4 {
 			t.Fatalf("payload stayed %d bytes: %q", len(c.Text), c.Text)
 		}
+	}
+}
+
+// TestShrinkDoesNotTradeACrashForAStartUpFailure is the macOS CI failure in
+// TestFindsPanicAndMinimisesToTheTriggeringKey, made deterministic. Each
+// candidate goes through sameFailure, as in shrink. A candidate with F5 panics
+// (exit 2). The first candidate without F5 fails once at start (exit 1), the
+// way a program does that cannot set up its terminal. Every later one runs
+// clean.
+//
+// Verified to fail on broken code: dropping the Exit comparison from
+// sameFailure accepts the start-up failure, and the reproduction loses F5.
+func TestShrinkDoesNotTradeACrashForAStartUpFailure(t *testing.T) {
+	t.Parallel()
+
+	cmds := []tape.Command{{Kind: tape.KindSpawn, Argv: []string{"prog"}}}
+	for i := range 40 {
+		cmds = append(cmds, cmdKey(string(rune('a'+i%26))))
+	}
+	cmds[31] = cmdKey("F5")
+
+	panicked := tuitest.ExitStatus{Code: 2}
+	want := &Failure{Kind: FailCrash, Commands: cmds, Exit: panicked}
+	spurious := false
+	observe := func(c []tape.Command) *Failure {
+		if hasKey(c, "F5") {
+			return &Failure{Kind: FailCrash, Exit: panicked}
+		}
+		if !spurious {
+			spurious = true
+			return &Failure{Kind: FailCrash, Exit: tuitest.ExitStatus{Code: 1}}
+		}
+		return nil
+	}
+
+	opts := Options{ShrinkBudget: 200}.withDefaults()
+	got := shrinkUsing(context.Background(), opts, want, func(c []tape.Command) bool {
+		return sameFailure(observe(c), want)
+	}).Commands
+	if !spurious {
+		t.Fatal("no candidate without F5 was tried, so this proves nothing")
+	}
+	if !hasKey(got, "F5") {
+		t.Fatalf("the reproduction lost F5 to a start-up failure:\n%s", tape.Sprint(got))
+	}
+	if len(got) != 2 {
+		t.Errorf("the reproduction is %d commands, want the Spawn and F5:\n%s", len(got), tape.Sprint(got))
 	}
 }

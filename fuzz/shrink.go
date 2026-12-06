@@ -280,9 +280,14 @@ func shrinkMouse(c tape.Command) []tape.Command {
 // exception, and they need the extra arm: a session with several invariants
 // would otherwise let minimisation drift onto whichever one is easiest to
 // break, and report a reduction for a property the user was not looking at.
+//
+// A crash also has to end the same way. A Go panic exits 2, and a program that
+// cannot set up its terminal often exits 1. Matching on kind alone let one
+// such start-up failure during minimisation stand in for the panic, and the
+// reproduction lost the key that caused it.
 func sameFailure(got, want *Failure) bool {
 	if got == nil || want == nil || got.Kind != want.Kind {
 		return false
 	}
-	return got.Invariant == want.Invariant
+	return got.Invariant == want.Invariant && got.Exit == want.Exit
 }

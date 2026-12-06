@@ -228,11 +228,12 @@ func TestFindsPanicAndMinimisesToTheTriggeringKey(t *testing.T) {
 
 	// The reproduction must be minimal and must contain the key that causes it.
 	if !containsKey(f.Commands, "F5") {
-		t.Fatalf("the reproduction must contain the key that triggers the panic:\n%s", tape.Sprint(f.Commands))
+		t.Fatalf("the reproduction must contain the key that triggers the panic (%s):\n%s\nscreen:\n%s",
+			f.Detail, tape.Sprint(f.Commands), f.Screen)
 	}
 	if len(f.Commands) > 6 {
-		t.Fatalf("reproduction is %d commands, expected minimisation to a handful:\n%s",
-			len(f.Commands), tape.Sprint(f.Commands))
+		t.Fatalf("reproduction is %d commands, expected minimisation to a handful (%s):\n%s",
+			len(f.Commands), f.Detail, tape.Sprint(f.Commands))
 	}
 	if !f.Verified {
 		t.Error("the minimised reproduction did not reproduce on confirmation")
