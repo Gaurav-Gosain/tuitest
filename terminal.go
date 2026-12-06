@@ -182,7 +182,9 @@ func WithStabilizeInterval(d time.Duration) Option {
 // WithLog, which mirrors both directions for debugging, this carries only what
 // the program wrote, so w can be a real terminal the program is rendered onto
 // while the harness still drives it headlessly. Used by tuitest record and
-// tuitest replay.
+// tuitest replay. w receives each chunk before a wait can see it on the
+// screen, so a test that waits for text and then reads w finds the text there.
+// w must not block for long: the screen does not change while it writes.
 func WithOutputMirror(w io.Writer) Option {
 	return func(c *config) { c.outMirror = w }
 }
@@ -453,6 +455,15 @@ func (w testLogWriter) Write(p []byte) (int, error) {
 }
 
 func (t *Terminal) onData(p []byte) {
+	// The mirrors get the output before the screen does, so a test that
+	// waits on the screen and then reads a mirror finds the chunk there.
+	// They are written outside t.mu, so a mirror that reads the terminal
+	// does not deadlock, and the pump is a single goroutine, so they still
+	// get the chunks in the order the child produced them.
+	t.mirror(p)
+	if t.outMirror != nil {
+		_, _ = t.outMirror.Write(p)
+	}
 	t.mu.Lock()
 	// After a panic the output is still read, so the program does not block
 	// on a full PTY, but it no longer reaches the emulator, whose state is
@@ -471,12 +482,6 @@ func (t *Terminal) onData(p []byte) {
 	}
 	t.cond.Broadcast()
 	t.mu.Unlock()
-	t.mirror(p)
-	// The pump is a single goroutine, so mirroring outside the lock still
-	// delivers chunks to w in the order the child produced them.
-	if t.outMirror != nil {
-		_, _ = t.outMirror.Write(p)
-	}
 }
 
 // maxQueuedResponses bounds the answers held for a program that asks faster
