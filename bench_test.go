@@ -1,6 +1,7 @@
 package tuitest
 
 import (
+	"io"
 	"strconv"
 	"strings"
 	"testing"
@@ -136,5 +137,18 @@ func BenchmarkScreenTextAfterOutput(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		term.onData([]byte("\x1b[Hq"))
 		_ = term.Screen().Text()
+	}
+}
+
+// BenchmarkOutputChunkWithMirror is the cost of one chunk through the output
+// pump with an output mirror set, the path every tuios e2e test takes.
+func BenchmarkOutputChunkWithMirror(b *testing.B) {
+	term := newTerminal(config{cols: 80, rows: 24, outMirror: io.Discard})
+	chunk := []byte("\x1b[H" + strings.Repeat("x", 78) + "\r\n")
+	b.ReportAllocs()
+	b.SetBytes(int64(len(chunk)))
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		term.onData(chunk)
 	}
 }
