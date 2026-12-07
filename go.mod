@@ -2,6 +2,10 @@ module github.com/Gaurav-Gosain/tuitest
 
 go 1.26.0
 
+// The race detector before go1.26.5 can hang a forked child before exec on
+// darwin/arm64 (golang/go#79804). CI takes its Go version from this line.
+toolchain go1.26.11
+
 require (
 	charm.land/lipgloss/v2 v2.0.5
 	github.com/charmbracelet/fang v1.0.0
